@@ -1,6 +1,6 @@
 // Full Day service worker: lets the app open with no signal.
 // Bump VERSION whenever you change index.html so phones pick up the new copy.
-const VERSION = 'fullday-v1';
+const VERSION = 'fullday-v2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

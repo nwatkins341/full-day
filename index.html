@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Full Day</title>
-<meta name="claude:search" content="A daily journal for logging one thing in each of several life categories, such as body, day job, directing, house projects, cleanup, fun or social time, winding down and relationships. Each category is a coloured stage lamp that lights up when something is logged, and a full day lights the whole stage. Includes a month calendar of past days with ring charts, streaks, 30-day hit rates per category, editable categories and backups. Works like a habit tracker or daily checklist.">
+<meta name="claude:search" content="A daily journal for logging one thing in each of several life categories, such as body, day job, directing, house projects, cleanup, fun or social time, winding down and relationships. You can plan items ahead and check them off later. Each category is a coloured stage lamp that lights up when something is done, and a full day lights the whole stage. Includes a month calendar of past days with ring charts, streaks, 30-day hit rates per category, editable categories and backups. Works like a habit tracker or daily checklist.">
 <meta name="theme-color" content="#100e16">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -65,9 +65,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .lit .lamp{background:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 22%,transparent),0 0 16px var(--c)}
 .cn{font-size:23px}
 .hint{margin:2px 0 0;color:var(--mute);font-size:14px}
-.ents{list-style:none;margin:8px 0 0 32px;padding:0}
-.ents li{display:flex;align-items:center;gap:4px;border-top:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
-.et{flex:1;text-align:left;background:none;border:0;padding:9px 0;min-height:44px;overflow-wrap:anywhere;cursor:text}
+.planned:not(.lit) .lamp{background:none;box-shadow:inset 0 0 0 2px var(--c)}
+.ents{list-style:none;margin:8px 0 0;padding:0}
+.ents li{display:flex;align-items:center;gap:0;border-top:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
+.ck{flex:none;width:44px;height:44px;margin-left:-13px;padding:0;border:0;background:none;display:grid;place-items:center}
+.ck i{width:18px;height:18px;border-radius:50%;border:2px solid var(--c);background:var(--c);display:grid;place-items:center;transition:background .25s}
+.ck i::after{content:"";width:4px;height:8px;border:solid var(--bg);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.pl .ck i{background:none;border-style:dashed;border-color:color-mix(in srgb,var(--c) 75%,var(--dim))}
+.pl .ck i::after{display:none}
+.ck:disabled{cursor:default}
+.pl .et{color:var(--mute)}
+.et{flex:1;text-align:left;background:none;border:0;padding:9px 0 9px 1px;min-height:44px;overflow-wrap:anywhere;cursor:text}
 .x,.sv{flex:none;width:44px;height:44px;border:0;background:none;color:var(--dim);font-size:22px;border-radius:10px}
 .sv{color:var(--ink);font-size:18px}
 .ed{flex:1;height:40px;border-radius:10px;border:1px solid var(--c);background:var(--bg);padding:0 10px;font-size:16px}
@@ -75,8 +83,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .add input{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
 .add input::placeholder{color:var(--dim)}
 .add input:focus{outline:2px solid var(--c);outline-offset:0;border-color:transparent}
-.add button{flex:none;height:44px;padding:0 14px;border-radius:12px;border:0;background:var(--panel2);font-weight:600;font-size:15px}
-.lit .add button{background:color-mix(in srgb,var(--c) 22%,var(--panel2))}
+.ab{flex:none;height:44px;padding:0 12px;border-radius:12px;border:0;background:var(--panel2);color:var(--mute);font-weight:600;font-size:15px;white-space:nowrap}
+.ab.on{background:color-mix(in srgb,var(--c) 30%,var(--panel2));color:var(--ink)}
+.future .ab[data-m=done]{display:none}
 .sug{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0 32px}
 .chip{min-height:40px;padding:0 12px;border-radius:999px;border:1px dashed color-mix(in srgb,var(--c) 55%,var(--line));background:none;font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{color:var(--mute);padding:24px 0}
@@ -247,14 +256,20 @@ const MF=['January','February','March','April','May','June','July','August','Sep
 function dayLabel(d,t){const x=parse(d),b=MN[x.getMonth()]+' '+x.getDate(),w=DN[x.getDay()];
   if(d===t)return 'Today, '+w.slice(0,3)+' '+b;
   if(d===addDays(t,-1))return 'Yesterday, '+w.slice(0,3)+' '+b;
+  if(d===addDays(t,1))return 'Tomorrow, '+w.slice(0,3)+' '+b;
   return w+', '+b+(x.getFullYear()!==parse(t).getFullYear()?', '+x.getFullYear():'')}
 
 const active=()=>S.cats.filter(c=>!c.off);
 const ents=(d,id)=>(S.days[d]&&S.days[d][id])||[];
-const lit=d=>active().filter(c=>ents(d,c.id).length);
-const isFull=d=>{const a=active();return a.length>0&&a.every(c=>ents(d,c.id).length)};
+/* an entry with plan:true is planned, not done; only done entries light a lamp */
+const done=(d,id)=>ents(d,id).filter(e=>!e.plan);
+const planned=(d,id)=>ents(d,id).filter(e=>e.plan);
+const lit=d=>active().filter(c=>done(d,c.id).length);
+const isFull=d=>{const a=active();return a.length>0&&a.every(c=>done(d,c.id).length)};
+const AHEAD=7;
 
 let view='today',day=todayKey(),follow=true,calY,calM,sig='',sync='local';
+let addMode='done';try{if(localStorage.getItem('fullday.mode')==='plan')addMode='plan'}catch(e){}
 
 /* ---------- storage: this device, plus the Claude account when opened on claude.ai ---------- */
 const cl=window.claude&&typeof window.claude.use==='function'?window.claude:null;
@@ -312,21 +327,31 @@ function renderToday(){
   const cs=active();
   const s=day+'|'+cs.map(c=>[c.id,c.name,c.hint,c.color].join('~')).join('|');
   if(s!==sig){sig=s;
-    cards.innerHTML=cs.map(c=>`<article class="card" id="c-${c.id}" data-id="${c.id}" style="--c:${col(c.color)}"><div class="ch"><span class="lamp"></span><div><h2 class="cn">${esc(c.name)}</h2>${c.hint?`<p class="hint">${esc(c.hint)}</p>`:''}</div></div><ul class="ents"></ul><form class="add"><input id="in-${c.id}" name="t" placeholder="What did you do?" autocomplete="off" enterkeyhint="done" maxlength="300" aria-label="Add to ${esc(c.name)}"><button type="submit">Add</button></form><div class="sug" hidden></div></article>`).join('')
+    cards.innerHTML=cs.map(c=>`<article class="card" id="c-${c.id}" data-id="${c.id}" style="--c:${col(c.color)}"><div class="ch"><span class="lamp"></span><div><h2 class="cn">${esc(c.name)}</h2>${c.hint?`<p class="hint">${esc(c.hint)}</p>`:''}</div></div><ul class="ents"></ul><form class="add"><input id="in-${c.id}" name="t" autocomplete="off" enterkeyhint="done" maxlength="300" aria-label="Add to ${esc(c.name)}"><button type="button" class="ab" data-m="plan">Plan</button><button type="button" class="ab" data-m="done">Did it</button></form><div class="sug" hidden></div></article>`).join('')
       ||'<p class="empty">No categories yet. Add some on the Setup tab.</p>';
     drawRig()}
+  cards.classList.toggle('future',isFuture());applyMode();
   cs.forEach(c=>paintCard(c.id));paintStage()}
+const isFuture=()=>day>todayKey();
+const modeNow=()=>isFuture()?'plan':addMode;
+function applyMode(){const m=modeNow();
+  cards.querySelectorAll('.ab').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  cards.querySelectorAll('.add input').forEach(i=>{i.placeholder=m==='plan'?'What’s the plan?':'What did you do?'})}
+function setMode(m){addMode=m==='plan'?'plan':'done';try{localStorage.setItem('fullday.mode',addMode)}catch(e){}applyMode()}
 function paintCard(id,force){
   const el=document.getElementById('c-'+id);if(!el)return;
   if(!force&&el.querySelector('.ents .ed'))return;
-  const list=ents(day,id);el.classList.toggle('lit',list.length>0);
-  el.querySelector('.ents').innerHTML=list.map(e=>`<li data-e="${esc(e.id)}"><button type="button" class="et">${esc(e.t)}</button><button type="button" class="x" aria-label="Remove ${esc(e.t)}">×</button></li>`).join('')}
+  const list=ents(day,id),fut=isFuture();
+  el.classList.toggle('lit',list.some(e=>!e.plan));el.classList.toggle('planned',list.some(e=>e.plan));
+  el.querySelector('.ents').innerHTML=list.map(e=>`<li data-e="${esc(e.id)}"${e.plan?' class="pl"':''}><button type="button" class="ck" aria-label="${e.plan?'Mark done':'Mark not done'}: ${esc(e.t)}"${fut?' disabled':''}><i></i></button><button type="button" class="et">${esc(e.t)}</button><button type="button" class="x" aria-label="Remove ${esc(e.t)}">×</button></li>`).join('')}
 function paintStage(){
-  const t=todayKey(),cs=active(),n=lit(day).length,full=isFull(day);
+  const t=todayKey(),cs=active(),n=lit(day).length,full=isFull(day),fut=day>t;
+  const pl=cs.filter(c=>!done(day,c.id).length&&planned(day,c.id).length).length;
   $('#stage').classList.toggle('full',full);
   $('#dateLbl').textContent=dayLabel(day,t);
-  $('#countLbl').textContent=!cs.length?'':full?`Full day. All ${cs.length} lit.`:`${n} of ${cs.length} lit`;
-  $('#next').disabled=day>=t;$('#todayBtn').hidden=day===t;paintRig()}
+  $('#countLbl').textContent=!cs.length?'':fut?(pl?`${pl} of ${cs.length} planned`:'Nothing planned yet')
+    :full?`Full day. All ${cs.length} lit.`:`${n} of ${cs.length} lit`+(pl?`, ${pl} more planned`:'');
+  $('#next').disabled=day>=addDays(t,AHEAD);$('#todayBtn').hidden=day===t;paintRig()}
 function rigGeo(W){const n=Math.max(active().length,1),px=Math.max(14,W*.04);return{n,px,step:(W-2*px)/n}}
 function drawRig(){
   const W=rig.clientWidth,H=rig.clientHeight;if(!W||!H)return;
@@ -341,16 +366,24 @@ function drawRig(){
 function paintRig(){
   const cs=active(),on=new Set(lit(day).map(c=>c.id));
   rig.querySelectorAll('.beam').forEach(g=>{const c=cs[+g.dataset.i];g.classList.toggle('on',!!c&&on.has(c.id))});
-  rig.querySelectorAll('.lens').forEach(e=>{const c=cs[+e.dataset.i];e.setAttribute('fill',c&&on.has(c.id)?e.dataset.c:'#3b3546')})}
+  rig.querySelectorAll('.lens').forEach(e=>{const c=cs[+e.dataset.i],o=!!c&&on.has(c.id),p=!!c&&!o&&planned(day,c.id).length>0;
+    e.setAttribute('fill',o?e.dataset.c:'#3b3546');e.setAttribute('stroke',p?e.dataset.c:'none');e.setAttribute('stroke-width','1.5')})}
 const rigRO=new ResizeObserver(()=>drawRig());rigRO.observe(rig);
 rig.addEventListener('click',e=>{const r=rig.getBoundingClientRect(),cs=active();if(!cs.length)return;const{px,step}=rigGeo(r.width);
   const i=Math.min(cs.length-1,Math.max(0,Math.floor((e.clientX-r.left-px)/step)));const el=document.getElementById('c-'+cs[i].id);
   if(el){el.scrollIntoView({behavior:'smooth',block:'center'})}});
 
-function addEntry(id,t){
+function addEntry(id,t,m){
   const d=day,was=isFull(d);S.days[d]=S.days[d]||{};const list=S.days[d][id]=S.days[d][id]||[];
-  list.push({id:uid(),t:t.slice(0,300),at:Date.now()});touchDay(d);paintCard(id,true);paintStage();
+  const e={id:uid(),t:t.slice(0,300),at:Date.now()};if(m==='plan'||d>todayKey())e.plan=true;
+  list.push(e);touchDay(d);paintCard(id,true);paintStage();
   if(!was&&isFull(d))toast('Full day. Every lamp is lit.')}
+function toggleEntry(id,eid){
+  const d=day;if(d>todayKey())return;const e=ents(d,id).find(x=>x.id===eid);if(!e)return;const was=isFull(d);
+  if(e.plan)delete e.plan;else e.plan=true;touchDay(d);paintCard(id,true);paintStage();
+  if(!was&&isFull(d))toast('Full day. Every lamp is lit.')}
+function submitFrom(card,m){const inp=card.querySelector('.add input'),t=inp.value.trim();
+  if(!t){inp.focus();return}addEntry(card.dataset.id,t,m);inp.value='';showSug(card)}
 let undo=null;
 function removeEntry(id,eid){
   const d=day,list=ents(d,id),i=list.findIndex(x=>x.id===eid);if(i<0){paintCard(id,true);return}
@@ -374,19 +407,22 @@ function showSug(card){
     if(out.length>=5)break}
   s.innerHTML=out.map(t=>`<button type="button" class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('');
   s.hidden=!out.length||document.activeElement!==inp}
-cards.addEventListener('submit',e=>{e.preventDefault();const card=e.target.closest('.card'),inp=e.target.querySelector('input'),t=inp.value.trim();
-  if(!t)return;addEntry(card.dataset.id,t);inp.value='';showSug(card)});
+/* Enter uses the highlighted button; tapping Plan or Did it adds with that one and makes it the default */
+cards.addEventListener('submit',e=>{e.preventDefault();submitFrom(e.target.closest('.card'),modeNow())});
+cards.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||!e.target.matches('.add input'))return;e.preventDefault();submitFrom(e.target.closest('.card'),modeNow())});
 cards.addEventListener('pointerdown',e=>{if(e.target.closest('.chip'))e.preventDefault()});
 cards.addEventListener('click',e=>{const card=e.target.closest('.card');if(!card)return;const id=card.dataset.id,li=e.target.closest('li[data-e]');
   if(li&&e.target.closest('.x')){removeEntry(id,li.dataset.e);return}
+  if(li&&e.target.closest('.ck')){toggleEntry(id,li.dataset.e);return}
   if(li&&e.target.closest('.et')){editEntry(card,li);return}
-  const chip=e.target.closest('.chip');if(chip){addEntry(id,chip.dataset.t);const inp=card.querySelector('.add input');inp.value='';inp.focus();showSug(card)}});
+  const ab=e.target.closest('.ab');if(ab){const m=isFuture()?'plan':ab.dataset.m;if(!isFuture())setMode(m);submitFrom(card,m);return}
+  const chip=e.target.closest('.chip');if(chip){addEntry(id,chip.dataset.t,modeNow());const inp=card.querySelector('.add input');inp.value='';inp.focus();showSug(card)}});
 cards.addEventListener('focusin',e=>{if(e.target.matches('.add input'))showSug(e.target.closest('.card'))});
 cards.addEventListener('focusout',e=>{if(!e.target.matches('.add input'))return;const card=e.target.closest('.card');
   setTimeout(()=>{if(!card.contains(document.activeElement))card.querySelector('.sug').hidden=true},180)});
 cards.addEventListener('input',e=>{if(e.target.matches('.add input'))showSug(e.target.closest('.card'))});
 $('#prev').onclick=()=>{day=addDays(day,-1);follow=false;renderToday()};
-$('#next').onclick=()=>{const t=todayKey();if(day<t){day=addDays(day,1);follow=day===t;renderToday()}};
+$('#next').onclick=()=>{const t=todayKey();if(day<addDays(t,AHEAD)){day=addDays(day,1);follow=day===t;renderToday()}};
 $('#todayBtn').onclick=()=>{day=todayKey();follow=true;renderToday()};
 
 /* ---------- history ---------- */
@@ -412,9 +448,9 @@ function renderHistory(){
   const tx=parse(t);$('#mNext').disabled=calY>tx.getFullYear()||(calY===tx.getFullYear()&&calM>=tx.getMonth());
   $('#sCur').textContent=cur;$('#sBest').textContent=best;$('#sMon').textContent=full;$('#sMonL').textContent='Full days in '+MF[calM];
   const last=[];for(let i=0;i<30;i++)last.push(addDays(t,-i));
-  const counts=cs.map(c=>({c,n:last.filter(k=>ents(k,c.id).length).length}));
+  const counts=cs.map(c=>({c,n:last.filter(k=>done(k,c.id).length).length}));
   $('#bars').innerHTML=counts.map(({c,n})=>`<div style="--c:${col(c.color)}"><div class="bl"><span>${esc(c.name)}</span><span class="bv">${n} of 30</span></div><div class="bt"><i style="width:${(n/30*100).toFixed(1)}%"></i></div></div>`).join('');
-  const any=last.some(k=>S.days[k]);let w='Nothing logged in the last 30 days yet. Lamps light up as you add things on the Today tab.';
+  const any=last.some(k=>lit(k).length);let w='Nothing logged in the last 30 days yet. Lamps light up as you add things on the Today tab.';
   if(any&&counts.length){const lo=Math.min(...counts.map(x=>x.n)),hi=Math.max(...counts.map(x=>x.n));
     const low=counts.filter(x=>x.n===lo).map(x=>x.c.name);
     w=lo===hi?'Every category is even over the last 30 days.':`Least lit lately: ${low.slice(0,2).join(' and ')}${low.length>2?' and others':''}, ${lo} of the last 30 days.`}
@@ -465,7 +501,7 @@ function restore(txt){
     S.cats.push({id:c.id,name:String(c.name||'Category').slice(0,40),hint:String(c.hint||'').slice(0,80),color:col(c.color),off:!!c.off});cfg=true}
   for(const[d,o]of Object.entries(v.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<'2000'||!o||typeof o!=='object')continue;const clean={};
     for(const[k,a]of Object.entries(o)){if(!okId(k)||!Array.isArray(a))continue;
-      clean[k]=a.filter(e=>e&&typeof e.t==='string'&&e.t.trim()).map(e=>({id:okId(e.id)?e.id:uid(),t:e.t.trim().slice(0,300),at:Number(e.at)||0}))}
+      clean[k]=a.filter(e=>e&&typeof e.t==='string'&&e.t.trim()).map(e=>({id:okId(e.id)?e.id:uid(),t:e.t.trim().slice(0,300),at:Number(e.at)||0,...(e.plan===true?{plan:true}:{})}))}
     S.days[d]=mergeDay(S.days[d],clean);touchDay(d);n++}
   if(cfg)saveCfg();else{sig='';refresh()}
   msg('Restored '+n+(n===1?' day.':' days.'))}
