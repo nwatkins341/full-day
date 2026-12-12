@@ -336,7 +336,7 @@ const isFuture=()=>day>todayKey();
 const modeNow=()=>isFuture()?'plan':addMode;
 function applyMode(){const m=modeNow();
   cards.querySelectorAll('.ab').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
-  cards.querySelectorAll('.add input').forEach(i=>{i.placeholder=m==='plan'?'What’s the plan?':'What did you do?'})}
+  cards.querySelectorAll('.add input').forEach(i=>{i.placeholder=m==='plan'?'Your plan':'What you did'})}
 function setMode(m){addMode=m==='plan'?'plan':'done';try{localStorage.setItem('fullday.mode',addMode)}catch(e){}applyMode()}
 function paintCard(id,force){
   const el=document.getElementById('c-'+id);if(!el)return;
